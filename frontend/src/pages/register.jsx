@@ -21,11 +21,11 @@ function Register(){
         const response=await API.post("/api/users/register",data);
         if(response.data.success===true){
             alert("registeration success")
-            navigate("/")
+            navigate("/",{ state: data })
         }
     }
     catch(error){
-        console.log(error)
+        console.log(error.response.data)
     }
    }
 return (

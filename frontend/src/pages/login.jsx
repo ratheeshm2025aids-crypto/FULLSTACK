@@ -34,7 +34,7 @@ function Login() {
                 Login
             </h2>
             <label className="block text-sm font-medium mb-1"> UserName </label>
-      <input type="text" required placeholder="Enter your email" name="username" onChange={handleChange}
+      <input type="text" required placeholder="Enter your email" name="email" onChange={handleChange}
       className="w-full p-2 mb-4  border rounded"/>
       <label className="block text-sm font-medium mb-1"> Password</label>
       <input type="password" required placeholder="Enter your password" name="password"  onChange={handleChange}
