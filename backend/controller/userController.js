@@ -35,6 +35,49 @@ const registerUser=async(req,res)=>{
             message:"Registration failed",
             data:error
         })
+    }}
+    const loginUser=async(req,res)=>{
+        try{
+            const{email,password}=req.body;
+            if(!email || !password){
+                return res.status(400).json({
+                    success:false,
+                    message:"Email and password required"
+                })
+            }
+            const existinguser=await User.findOne({email})
+            if(!existinguser){
+                return res.status(400).json({
+                    success:false,
+                    message:"No user id found"
+                })
+            }
+            if(existinguser.password !== password){
+                return res.status(400).json({
+                    success:false,
+                    message:"Enter correct password"
+                })
+            }
+            res.status(200).json({
+                success:true,
+                message:"Login success",
+                data:{
+                    id:existinguser._id,
+                    name:existinguser.name,
+                    email:existinguser.email,
+                    password:existinguser.password,
+                    age: existinguser.age
+                }
+            })
+        }
+        catch(error){
+            console.log(error)
+            res.status(500).json({
+                success:false,
+                message:error
+               
+            })
+        }
     }
-}
-module.exports={registerUser}
+
+module.exports={registerUser,loginUser}
