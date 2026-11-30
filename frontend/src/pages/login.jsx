@@ -3,7 +3,7 @@ import { useNavigate,useLocation} from "react-router-dom";
 function Login() { 
   const location= useLocation();
   const [loginData,setLogindata]=useState({
-     username:"",
+     email:"",
      password:""
   })
   function handleChange(e) {
@@ -16,7 +16,7 @@ function Login() {
   const handleSubmit = (e) => {
     e.preventDefault();
     const registerData = location.state;
-    if(loginData.username===registerData.email && loginData.password===registerData.password){
+    if(loginData.email===registerData.email && loginData.password===registerData.password){
       console.log("If condition success");
       navigate("/dashboard");
     }else{

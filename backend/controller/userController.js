@@ -1,11 +1,11 @@
-const user=require("../models/user")
+const User=require("../models/user")
 const registerUser=async(req,res)=>{
     try{
         const {name,email,password,age}=req.body
-        const user=new User({
+        const data=new User({
             name,email,password,age
         })
-        await user.save()
+        await data.save()
 
         res.status(200).json({
             success:true,
