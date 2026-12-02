@@ -83,22 +83,23 @@ const registerUser=async(req,res)=>{
             }
            const token=jwt.sign({
             id: existinguser._id,
-            role:"user"
+            role:"admin"
            },
            process.env.JWT_SECRET,{
             expiresIn:"1d"
            }
          )
+         console.log(token)
     
             res.status(200).json({
                 success:true,
                 message:"Login success",
+                token:token,
                 data:{
                     id:existinguser._id,
                     name:existinguser.name,
                     email:existinguser.email,
                     age: existinguser.age,
-                    token:token
                 }
             })
         }
