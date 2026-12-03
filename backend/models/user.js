@@ -15,6 +15,10 @@ const userSchema=new mongoose.Schema({
 
     },
     age:{type:Number,
-        required:true}
+        required:true},
+    role:{
+        type:String,
+        default:"user"
+    }    
 })
 module.exports=mongoose.model("User",userSchema)
