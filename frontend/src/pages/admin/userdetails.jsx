@@ -8,7 +8,7 @@ function Details() {
         const getdata=async()=>{
         try{
             const token=localStorage.getItem("token")
-        const response=await API.get("/api/users/getUsers",{
+        const response=await API.get("/api/users/getusersbyId",{
             headers:{
                 Authorization:`Bearer ${token}`
             }
