@@ -10,6 +10,19 @@ connectDB()
 const errormiddleware=require("./middleware/errorhandlingmiddleware")
 
 const app=express()
+const allowedOrigins=["http://localhost:5173"]
+const corsOptions={ origin:function(origin,callback){
+    if(!origin){
+        return callback(null,true)
+    }
+    if(allowedOrigins.includes(origin)){
+        callback(null,true)
+    }else{
+        callback(new Error("Not allowed by cors"))
+    }
+},
+metods:["GET","PUT","POST","PATCH","DELETE"],allowedHeaders:["Content-Type","Authorization"]};
+app.use(cors(corsOptions))
 app.use(cors())
 app.use(express.json())
 app.use("/api/auth",authRoutes)
