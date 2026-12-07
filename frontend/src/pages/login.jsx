@@ -24,7 +24,7 @@ function Login() {
       const decode= jwtDecode(response.data.token)
       console.log(decode)
       if(decode.role==="admin"){
-        alert("Login success")
+        alert("Login success.")
         navigate("/admin/admindashboard", {state:response.data.user})
       }else{
         navigate("/dashboard",{state: response.data.user})
