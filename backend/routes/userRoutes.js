@@ -1,9 +1,11 @@
 const express=require("express")
 const router=express.Router()
 
-const {  getusersbyId, updateduserprofile } = require("../controller/userController")
+const {  getusersbyId, updateduserprofile ,uploadProfilePhoto,
+    getProfilePhoto} = require("../controller/userController")
 const authmiddleware = require("../middleware/authmiddleware");
 const authorizedrole = require("../middleware/rolemiddleware");
+const upload = require("../middleware/uploadmiddleware");
 
 router.get("/getusersbyId",
     authmiddleware,

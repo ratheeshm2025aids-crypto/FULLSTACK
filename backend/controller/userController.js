@@ -1,4 +1,14 @@
-  const User=require("../models/user")
+  const User = require("../models/user")
+
+const { PutObjectCommand } = require("@aws-sdk/client-s3");
+const crypto = require("crypto");
+const s3 = require("../config/s3");
+
+const { GetObjectCommand } = require("@aws-sdk/client-s3");
+
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+
+
   const getusersbyId=async(req,res)=>{
             try{
                 const users=await User.find().select("-password")
