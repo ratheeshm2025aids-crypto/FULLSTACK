@@ -1,3 +1,5 @@
+const dns = require("dns");
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
 const express=require("express")
 const cors=require("cors")
 const authRoutes=require("./routes/authRoutes")
@@ -11,7 +13,7 @@ const errormiddleware=require("./middleware/errorhandlingmiddleware")
 const limiter=require("./middleware/ratelimitmiddleware")
 
 const app=express()
-const allowedOrigins=["http://localhost:5173"]
+const allowedOrigins=["http://localhost:5173","https://fullstack-e4nu.vercel.app"]
 const corsOptions={ origin:function(origin,callback){
     if(!origin){
         return callback(null,true)
