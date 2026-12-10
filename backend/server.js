@@ -4,6 +4,8 @@ const express=require("express")
 const cors=require("cors")
 const authRoutes=require("./routes/authRoutes")
 const userRoutes=require("./routes/userRoutes")
+
+const taskRoutes = require("./routes/taskRoutes");
 const connectDB=require("./config/db")
 const dotenv=require("dotenv")
 dotenv.config()
@@ -27,9 +29,11 @@ const corsOptions={ origin:function(origin,callback){
 methods:["GET","PUT","POST","PATCH","DELETE"],allowedHeaders:["Content-Type","Authorization"]};
 app.use(cors(corsOptions))
 app.use(express.json())
-app.use(limiter)
-app.use("/api/auth",limiter,authRoutes)
-app.use("/api/users",limiter,userRoutes)
+
+app.use("/api/auth",authRoutes)
+app.use("/api/users",userRoutes)
+
+app.use("/api/tasks", taskRoutes);
 
  app.get("/api/get",(req,res)=>{
     res.status(200).json({

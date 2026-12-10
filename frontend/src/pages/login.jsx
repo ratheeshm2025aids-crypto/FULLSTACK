@@ -18,18 +18,33 @@ function Login() {
   const handleSubmit =async(event) => {
     event.preventDefault();
    try{
-    const response=await API.post("/api/auth/login",loginData)
+    const response=await API.post("/auth/login",loginData)
     if(response.data.success===true){
-      localStorage.setItem("token",response.data.token)
-      const decode= jwtDecode(response.data.token)
-      console.log(decode)
-      if(decode.role==="admin"){
-        alert("Login success.")
-        navigate("/admin/admindashboard", {state:response.data.user})
-      }else{
-        navigate("/dashboard",{state: response.data.user})
+      localStorage.setItem("token", response.data.token);
 
-      }
+const decode = jwtDecode(response.data.token);
+
+localStorage.setItem("role", decode.role);
+
+console.log("Decoded token:", decode);
+console.log("Saved role:", localStorage.getItem("role"));
+      if (decode.role === "admin") {
+
+    alert("Login success.");
+
+    navigate("/admin/admindashboard", {
+        state: response.data.user
+    });
+
+} else {
+
+    alert("Login success.");
+
+    navigate("/dashboard", {
+        state: response.data.user
+    });
+
+}
    
       console.log("Login response:",response.data)
      

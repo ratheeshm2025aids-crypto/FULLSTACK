@@ -12,13 +12,14 @@ import AdminLayout from "./pages/admin/adminlayout";
 import AdminDashbord from "./pages/admin/admindashboard";
 import UserDetail from "./pages/admin/userdetails";
 import UserDetails from "./pages/admin/userdetails";
+
 function App() {
   return(
     <BrowserRouter>
     <Routes>
       <Route path="/" element={<Login/>}/>
       <Route path="/projects" element={<Projects/>}/>
-      <Route path="/task" element={<Task/>}/>
+      <Route path="/tasks" element={<Task/>}/>
       <Route path="/team" element={<Team/>}/>
       <Route path="/clients" element={<Clients/>}/>
       <Route path="/dashboard" element={<Dashboard/>}/>
@@ -30,6 +31,7 @@ function App() {
       <Route path="settings" element={<Settings/>}/>
       <Route path="userdetails" element={<UserDetails/>}/>
       </Route>
+      
       
     </Routes>
     </BrowserRouter>
