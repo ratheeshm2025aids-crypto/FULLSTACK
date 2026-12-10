@@ -1,6 +1,10 @@
 const mongoose = require("mongoose");
 
 const taskSchema = new mongoose.Schema({
+    projectId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Project"
+},
 
     title: {
         type: String,
@@ -34,6 +38,7 @@ const taskSchema = new mongoose.Schema({
         required: true
     }
 
-}, { timestamps: true });
+}, { timestamps: true }
+);
 
 module.exports = mongoose.model("Task", taskSchema);

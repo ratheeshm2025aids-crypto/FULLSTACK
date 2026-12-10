@@ -4,7 +4,8 @@ const express=require("express")
 const cors=require("cors")
 const authRoutes=require("./routes/authRoutes")
 const userRoutes=require("./routes/userRoutes")
-
+const teamRoutes = require("./routes/teamRoutes");
+const projectRoutes = require("./routes/projectRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const connectDB=require("./config/db")
 const dotenv=require("dotenv")
@@ -34,6 +35,8 @@ app.use("/api/auth",authRoutes)
 app.use("/api/users",userRoutes)
 
 app.use("/api/tasks", taskRoutes);
+app.use("/api/teams", teamRoutes);
+app.use("/api/projects", projectRoutes);
 
  app.get("/api/get",(req,res)=>{
     res.status(200).json({

@@ -9,15 +9,39 @@ const createTask = async (req, res) => {
 
     try {
 
-        const { title, description, priority, dueDate } = req.body;
+        const { title, description, priority, dueDate ,  projectId} = req.body;
+        if (projectId) {
+    const Project = require("../models/project");
+    const Team = require("../models/team");
 
+    const project = await Project.findById(projectId);
+
+    if (!project) {
+        return res.status(404).json({
+            success: false,
+            message: "Project not found"
+        });
+    }
+
+    const team = await Team.findById(project.teamId);
+
+    if (
+        req.user.role !== "admin" &&
+        (!team || team.leader.toString() !== req.user.id)
+    ) {
+        return res.status(403).json({
+            success: false,
+            message: "Only the team leader or admin can create project tasks"
+        });
+    }
+}
         const task = await Task.create({
 
             title,
             description,
             priority,
             dueDate,
-
+            projectId: projectId || null,
             // Get user ID from authenticated user
             userId: req.user.id
 
@@ -298,6 +322,51 @@ const assignTask = async (req, res) => {
         });
     }
 };
+const getProjectTasks = async (req, res) => {
+    try {
+        const Project = require("../models/project");
+        const project = await Project.findById(req.params.projectId);
+
+        if (!project) {
+            return res.status(404).json({
+                success: false,
+                message: "Project not found"
+            });
+        }
+
+        if (req.user.role !== "admin") {
+            const Team = require("../models/team");
+            const team = await Team.findById(project.teamId);
+
+            if (
+                !team ||
+                !team.members.some(
+                    id => id.toString() === req.user.id
+                )
+            ) {
+                return res.status(403).json({
+                    success: false,
+                    message: "You are not part of this project"
+                });
+            }
+        }
+
+        const tasks = await Task.find({
+            projectId: req.params.projectId
+        }).populate("userId", "name email");
+
+        res.status(200).json({
+            success: true,
+            data: tasks
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
 
 module.exports = {
     createTask,
@@ -306,5 +375,6 @@ module.exports = {
     getSingleTask,
     updateTask,
     deleteTask,
-    assignTask
+    assignTask,
+    getProjectTasks
 };

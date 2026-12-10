@@ -9,11 +9,13 @@ const {
     getSingleTask,
     updateTask,
     deleteTask,
-    assignTask
+    assignTask,
+    getProjectTasks
 } = require("../controller/taskController");
 
 const authmiddleware = require("../middleware/authmiddleware");
 const authorizedrole = require("../middleware/rolemiddleware");
+
 
 
 // Create task - Admin and User
@@ -50,5 +52,9 @@ router.patch(
     authorizedrole("admin"),
     assignTask
 );
-
+router.get(
+    "/project/:projectId",
+    authmiddleware,
+    getProjectTasks
+);
 module.exports = router;

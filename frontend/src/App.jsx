@@ -12,6 +12,7 @@ import AdminLayout from "./pages/admin/adminlayout";
 import AdminDashbord from "./pages/admin/admindashboard";
 import UserDetail from "./pages/admin/userdetails";
 import UserDetails from "./pages/admin/userdetails";
+import TeamDetails from "./pages/teamdetails";
 
 function App() {
   return(
@@ -31,7 +32,7 @@ function App() {
       <Route path="settings" element={<Settings/>}/>
       <Route path="userdetails" element={<UserDetails/>}/>
       </Route>
-      
+   <Route path="/teams/:teamId" element={<TeamDetails />} />
       
     </Routes>
     </BrowserRouter>
