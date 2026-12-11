@@ -21,13 +21,15 @@ function Login() {
     const response=await API.post("/auth/login",loginData)
     if(response.data.success===true){
       localStorage.setItem("token", response.data.token);
-
 const decode = jwtDecode(response.data.token);
 
 localStorage.setItem("role", decode.role);
+localStorage.setItem("userId", decode.id);
 
 console.log("Decoded token:", decode);
 console.log("Saved role:", localStorage.getItem("role"));
+console.log("Saved userId:", localStorage.getItem("userId"));
+
       if (decode.role === "admin") {
 
     alert("Login success.");

@@ -3,16 +3,12 @@ import API from "../components/api";
 
 function Task() {
     const [tasks, setTasks] = useState([]);
-    const [users, setUsers] = useState([]);
+    const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
 
-   const isAdmin = localStorage.getItem("role") === "admin";
-
     const [showForm, setShowForm] = useState(false);
-    const [editingTask, setEditingTask] = useState(null);
-    const [viewingTask, setViewingTask] = useState(null);
-
-    const [selectedUserId, setSelectedUserId] = useState({});
+    const [viewTask, setViewTask] = useState(null);
+    const [editId, setEditId] = useState(null);
 
     const [form, setForm] = useState({
         title: "",
@@ -22,59 +18,73 @@ function Task() {
         dueDate: ""
     });
 
-    // Fetch tasks
-    const fetchTasks = async () => {
-    try {
-        const response = await API.get(
-            isAdmin ? "/tasks/allTasks" : "/tasks/myTasks"
-        ); 
-       
+    const [projectId, setProjectId] = useState("");
+    const [userId, setUserId] = useState("");
 
-console.log("Admin status:", isAdmin);
-console.log("API URL:", response.config.baseURL + response.config.url);
-console.log("API response:", response.data);
+    const currentUserId = localStorage.getItem("userId");
+    const isAdmin = localStorage.getItem("role") === "admin";
 
+    // Extract arrays from API responses
+    const getArray = (response) => {
+        return response.data?.data ||
+            response.data?.projects ||
+            response.data?.tasks ||
+            [];
+    };
 
+    // Check Team Leader
+    const isTeamLeader = projects.some(
+        (p) => p.teamId?.leader?._id === currentUserId
+    );
 
-        console.log("Tasks received:", response.data.data);
+    const canCreateTask = isAdmin || isTeamLeader;
 
-        setTasks(response.data.data || []);
-
-    } catch (error) {
-        console.log("Task fetching error:", error.response?.data || error.message);
-    } finally {
-        setLoading(false);
-    }
-};
-
-    // Fetch users for admin assignment
-    const fetchUsers = async () => {
+    // Fetch projects and tasks
+    const loadData = async () => {
         try {
-            const response = await API.get("/users/getusersbyId");
+            setLoading(true);
 
-            const userData = response.data.data;
+            const projectRes = await API.get("/projects/allProjects");
+            const projectData = getArray(projectRes);
 
-            setUsers(Array.isArray(userData) ? userData : []);
+            setProjects(projectData);
+
+            let taskData = [];
+
+            if (isAdmin) {
+                const res = await API.get("/tasks/allTasks");
+                taskData = getArray(res);
+            } else {
+                const leaderProjects = projectData.filter(
+                    (p) => p.teamId?.leader?._id === currentUserId
+                );
+
+                if (leaderProjects.length > 0) {
+                    const responses = await Promise.all(
+                        leaderProjects.map((p) =>
+                            API.get(`/tasks/project/${p._id}`)
+                        )
+                    );
+
+                    taskData = responses.flatMap((res) => getArray(res));
+                } else {
+                    const res = await API.get("/tasks/myTasks");
+                    taskData = getArray(res);
+                }
+            }
+
+            setTasks(taskData);
+
         } catch (error) {
-            console.log(error.response?.data || error.message);
-            alert("Unable to fetch users");
+            console.error("Error loading tasks:", error);
+            alert(error.response?.data?.message || "Failed to load tasks");
+        } finally {
+            setLoading(false);
         }
     };
 
     useEffect(() => {
-        const token = localStorage.getItem("token");
-
-        if (!token) {
-            alert("Please login first");
-            setLoading(false);
-            return;
-        }
-
-        fetchTasks();
-
-        if (isAdmin) {
-            fetchUsers();
-        }
+        loadData();
     }, []);
 
     // Handle input changes
@@ -85,8 +95,15 @@ console.log("API response:", response.data);
         });
     };
 
-    // Clear form
-    const clearForm = () => {
+    // Selected project and its team members
+    const selectedProject = projects.find(
+        (p) => p._id === projectId
+    );
+
+    const members = selectedProject?.teamId?.members || [];
+
+    // Reset form
+    const resetForm = () => {
         setForm({
             title: "",
             description: "",
@@ -95,7 +112,9 @@ console.log("API response:", response.data);
             dueDate: ""
         });
 
-        setEditingTask(null);
+        setProjectId("");
+        setUserId("");
+        setEditId(null);
         setShowForm(false);
     };
 
@@ -104,173 +123,196 @@ console.log("API response:", response.data);
         e.preventDefault();
 
         try {
-            const taskData = {
-                ...form,
-                dueDate: form.dueDate || null
-            };
-
-            if (editingTask) {
-                await API.patch(
-                    `/tasks/${editingTask._id}`,
-                    taskData
-                );
-
+            if (editId) {
+                await API.patch(`/tasks/${editId}`, form);
                 alert("Task updated successfully");
             } else {
-                await API.post("/tasks/createTask", taskData);
+                if (!projectId || !userId) {
+                    alert("Please select a project and team member");
+                    return;
+                }
+
+                await API.post("/tasks/createTask", {
+                    ...form,
+                    projectId,
+                    userId
+                });
 
                 alert("Task created successfully");
             }
 
-            clearForm();
-            fetchTasks();
+            resetForm();
+            await loadData();
 
         } catch (error) {
-            console.log(error.response?.data || error.message);
-            alert(error.response?.data?.message || "Something went wrong");
+            console.error("Task operation error:", error);
+            alert(error.response?.data?.message || "Operation failed");
         }
     };
 
     // Edit task
     const handleEdit = (task) => {
-        setEditingTask(task);
-
         setForm({
             title: task.title,
             description: task.description,
             priority: task.priority,
             status: task.status,
             dueDate: task.dueDate
-                ? new Date(task.dueDate).toISOString().split("T")[0]
+                ? task.dueDate.split("T")[0]
                 : ""
         });
 
+        setEditId(task._id);
         setShowForm(true);
-        setViewingTask(null);
+        setViewTask(null);
     };
 
     // Delete task
-    const handleDelete = async (taskId) => {
-        const confirmDelete = window.confirm(
-            "Are you sure you want to delete this task?"
-        );
-
-        if (!confirmDelete) return;
-
-        try {
-            await API.delete(`/tasks/${taskId}`);
-
-            alert("Task deleted successfully");
-            fetchTasks();
-
-        } catch (error) {
-            console.log(error.response?.data || error.message);
-            alert(error.response?.data?.message || "Unable to delete task");
-        }
-    };
-
-    // Assign task to user
-    const handleAssign = async (taskId) => {
-        const userId = selectedUserId[taskId];
-
-        if (!userId) {
-            alert("Please select a user");
+    const handleDelete = async (id) => {
+        if (!window.confirm("Are you sure you want to delete this task?")) {
             return;
         }
 
         try {
-            await API.patch(
-                `/tasks/${taskId}/assign`,
-                { userId }
-            );
-
-            alert("Task assigned successfully");
-
-            setSelectedUserId({
-                ...selectedUserId,
-                [taskId]: ""
-            });
-
-            fetchTasks();
-
+            await API.delete(`/tasks/${id}`);
+            alert("Task deleted successfully");
+            await loadData();
         } catch (error) {
-            console.log(error.response?.data || error.message);
-            alert(error.response?.data?.message || "Unable to assign task");
+            alert(error.response?.data?.message || "Delete failed");
         }
     };
 
     if (loading) {
-        return <h2 className="text-center mt-10">Loading tasks...</h2>;
+        return <p className="p-5">Loading tasks...</p>;
     }
 
     return (
-        <div className="max-w-6xl mx-auto p-6">
+        <div className="p-6">
 
             {/* Heading */}
-            <div className="flex justify-between items-center mb-6">
+            <h1 className="text-2xl font-bold mb-6">
+                {isAdmin
+                    ? "Manage Tasks"
+                    : isTeamLeader
+                    ? "Team Tasks"
+                    : "My Tasks"}
+            </h1>
 
-                <h1 className="text-3xl font-bold">
-                    {isAdmin ? "Manage Tasks" : "My Tasks"}
-                </h1>
-
+            {/* Create Task Button */}
+            {canCreateTask && (
                 <button
                     onClick={() => {
-                        clearForm();
+                        resetForm();
                         setShowForm(true);
                     }}
-                    className="bg-blue-600 text-white px-4 py-2 rounded"
+                    className="bg-blue-600 text-white px-4 py-2 rounded mb-5"
                 >
                     Create Task
                 </button>
+            )}
 
-            </div>
-
-            {/* Create and Edit Form */}
+            {/* Task Form */}
             {showForm && (
                 <form
                     onSubmit={handleSubmit}
-                    className="bg-white shadow-md rounded p-6 mb-8 space-y-4"
+                    className="bg-white shadow-md rounded p-5 mb-6 space-y-4"
                 >
-
                     <h2 className="text-xl font-semibold">
-                        {editingTask ? "Edit Task" : "Create Task"}
+                        {editId ? "Update Task" : "Create Task"}
                     </h2>
 
-                    <div>
-                        <label className="block mb-1">Title</label>
+                    {/* Project Selection */}
+                    {!editId && (
+                        <>
+                            <div>
+                                <label className="block mb-1">
+                                    Select Project
+                                </label>
 
+                                <select
+                                    value={projectId}
+                                    onChange={(e) => {
+                                        setProjectId(e.target.value);
+                                        setUserId("");
+                                    }}
+                                    required
+                                    className="border p-2 w-full rounded"
+                                >
+                                    <option value="">Choose Project</option>
+
+                                    {projects
+                                        .filter((p) =>
+                                            isAdmin ||
+                                            p.teamId?.leader?._id === currentUserId
+                                        )
+                                        .map((p) => (
+                                            <option key={p._id} value={p._id}>
+                                                {p.projectName}
+                                            </option>
+                                        ))}
+                                </select>
+                            </div>
+
+                            {/* Member Selection */}
+                            <div>
+                                <label className="block mb-1">
+                                    Assign To
+                                </label>
+
+                                <select
+                                    value={userId}
+                                    onChange={(e) => setUserId(e.target.value)}
+                                    required
+                                    className="border p-2 w-full rounded"
+                                >
+                                    <option value="">Choose Team Member</option>
+
+                                    {members.map((member) => (
+                                        <option
+                                            key={member._id}
+                                            value={member._id}
+                                        >
+                                            {member.name} ({member.email})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Title */}
+                    <div>
+                        <label className="block mb-1">Task Title</label>
                         <input
                             type="text"
                             name="title"
                             value={form.title}
                             onChange={handleChange}
                             required
-                            placeholder="Enter task title"
-                            className="w-full border p-2 rounded"
+                            className="border p-2 w-full rounded"
                         />
                     </div>
 
+                    {/* Description */}
                     <div>
                         <label className="block mb-1">Description</label>
-
                         <textarea
                             name="description"
                             value={form.description}
                             onChange={handleChange}
                             required
-                            placeholder="Enter task description"
-                            className="w-full border p-2 rounded"
+                            className="border p-2 w-full rounded"
                         />
                     </div>
 
+                    {/* Priority */}
                     <div>
                         <label className="block mb-1">Priority</label>
-
                         <select
                             name="priority"
                             value={form.priority}
                             onChange={handleChange}
-                            className="w-full border p-2 rounded"
+                            className="border p-2 w-full rounded"
                         >
                             <option value="Low">Low</option>
                             <option value="Medium">Medium</option>
@@ -278,14 +320,14 @@ console.log("API response:", response.data);
                         </select>
                     </div>
 
+                    {/* Status */}
                     <div>
                         <label className="block mb-1">Status</label>
-
                         <select
                             name="status"
                             value={form.status}
                             onChange={handleChange}
-                            className="w-full border p-2 rounded"
+                            className="border p-2 w-full rounded"
                         >
                             <option value="Pending">Pending</option>
                             <option value="In Progress">In Progress</option>
@@ -293,199 +335,154 @@ console.log("API response:", response.data);
                         </select>
                     </div>
 
+                    {/* Due Date */}
                     <div>
                         <label className="block mb-1">Due Date</label>
-
                         <input
                             type="date"
                             name="dueDate"
                             value={form.dueDate}
                             onChange={handleChange}
-                            className="w-full border p-2 rounded"
+                            className="border p-2 w-full rounded"
                         />
                     </div>
 
+                    {/* Buttons */}
                     <div className="flex gap-3">
-
                         <button
                             type="submit"
                             className="bg-blue-600 text-white px-4 py-2 rounded"
                         >
-                            {editingTask ? "Update Task" : "Save Task"}
+                            {editId ? "Update Task" : "Create Task"}
                         </button>
 
                         <button
                             type="button"
-                            onClick={clearForm}
-                            className="bg-gray-500 text-white px-4 py-2 rounded"
+                            onClick={resetForm}
+                            className="bg-gray-400 text-white px-4 py-2 rounded"
                         >
                             Cancel
                         </button>
-
                     </div>
-
                 </form>
             )}
 
-            {/* Task Details */}
-            {viewingTask && (
-                <div className="bg-gray-100 p-5 rounded mb-6">
-
+            {/* View Task Details */}
+            {viewTask && (
+                <div className="border rounded p-5 mb-6 bg-gray-50">
                     <h2 className="text-xl font-bold mb-3">
-                        Task Details
+                        {viewTask.title}
                     </h2>
 
-                    <p><strong>Title:</strong> {viewingTask.title}</p>
-
-                    <p className="mt-2">
-                        <strong>Description:</strong> {viewingTask.description}
+                    <p>
+                        <b>Description:</b> {viewTask.description}
                     </p>
 
-                    <p className="mt-2">
-                        <strong>Priority:</strong> {viewingTask.priority}
+                    <p>
+                        <b>Priority:</b> {viewTask.priority}
                     </p>
 
-                    <p className="mt-2">
-                        <strong>Status:</strong> {viewingTask.status}
+                    <p>
+                        <b>Status:</b> {viewTask.status}
                     </p>
 
-                    <p className="mt-2">
-                        <strong>Due Date:</strong>{" "}
-                        {viewingTask.dueDate
-                            ? new Date(viewingTask.dueDate).toLocaleDateString()
-                            : "Not specified"}
+                    <p>
+                        <b>Assigned To:</b>{" "}
+                        {viewTask.userId?.name || "User"}
+                    </p>
+
+                    <p>
+                        <b>Due Date:</b>{" "}
+                        {viewTask.dueDate
+                            ? new Date(viewTask.dueDate).toLocaleDateString()
+                            : "Not set"}
                     </p>
 
                     <button
-                        onClick={() => setViewingTask(null)}
-                        className="bg-gray-600 text-white px-4 py-2 rounded mt-4"
+                        onClick={() => setViewTask(null)}
+                        className="bg-gray-500 text-white px-4 py-2 rounded mt-3"
                     >
                         Close
                     </button>
-
                 </div>
             )}
 
             {/* Task List */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid gap-4">
 
                 {tasks.length === 0 ? (
-                    <p className="text-gray-600">No tasks available.</p>
+                    <p>No tasks found.</p>
                 ) : (
+                    tasks.map((task) => {
+                        const assignedUserId =
+                            task.userId?._id || task.userId;
 
-                    tasks.map((task) => (
+                        const canEdit =
+                            isAdmin || assignedUserId === currentUserId;
 
-                        <div
-                            key={task._id}
-                            className="bg-white shadow-md rounded p-5"
-                        >
+                        return (
+                            <div
+                                key={task._id}
+                                className="border rounded-lg p-5 shadow-sm"
+                            >
+                                <h2 className="text-lg font-bold">
+                                    {task.title}
+                                </h2>
 
-                            <h2 className="text-xl font-bold">
-                                {task.title}
-                            </h2>
+                                <p>{task.description}</p>
 
-                            <p className="text-gray-600 mt-2">
-                                {task.description}
-                            </p>
-
-                            <p className="mt-3">
-                                <strong>Priority:</strong> {task.priority}
-                            </p>
-
-                            <p>
-                                <strong>Status:</strong> {task.status}
-                            </p>
-
-                            <p>
-                                <strong>Due Date:</strong>{" "}
-                                {task.dueDate
-                                    ? new Date(task.dueDate).toLocaleDateString()
-                                    : "Not specified"}
-                            </p>
-
-                            {isAdmin && task.userId && (
-                                <p className="mt-2">
-                                    <strong>Assigned To:</strong>{" "}
-                                    {task.userId.name || "User"}
+                                <p>
+                                    <b>Assigned To:</b>{" "}
+                                    {task.userId?.name || "User"}
                                 </p>
-                            )}
 
-                            {/* View Button */}
-                            <button
-                                onClick={() => setViewingTask(task)}
-                                className="bg-gray-600 text-white px-3 py-2 rounded mt-4 mr-2"
-                            >
-                                View
-                            </button>
+                                <p>
+                                    <b>Priority:</b> {task.priority}
+                                </p>
 
-                            {/* Edit Button */}
-                            <button
-                                onClick={() => handleEdit(task)}
-                                className="bg-blue-600 text-white px-3 py-2 rounded mt-4 mr-2"
-                            >
-                                Edit
-                            </button>
+                                <p>
+                                    <b>Status:</b> {task.status}
+                                </p>
 
-                            {/* Delete Button */}
-                            <button
-                                onClick={() => handleDelete(task._id)}
-                                className="bg-red-600 text-white px-3 py-2 rounded mt-4"
-                            >
-                                Delete
-                            </button>
+                                <p>
+                                    <b>Due Date:</b>{" "}
+                                    {task.dueDate
+                                        ? new Date(task.dueDate).toLocaleDateString()
+                                        : "Not set"}
+                                </p>
 
-                            {/* Admin Assignment */}
-                            {isAdmin && (
-                                <div className="mt-5 border-t pt-4">
-
-                                    <label className="block mb-2 font-semibold">
-                                        Assign Task to User
-                                    </label>
-
-                                    <select
-                                        value={selectedUserId[task._id] || ""}
-                                        onChange={(e) =>
-                                            setSelectedUserId({
-                                                ...selectedUserId,
-                                                [task._id]: e.target.value
-                                            })
-                                        }
-                                        className="w-full border p-2 rounded mb-3"
-                                    >
-                                        <option value="">
-                                            Select User
-                                        </option>
-
-                                        {users
-                                            .filter((user) => user.role !== "admin")
-                                            .map((user) => (
-                                                <option
-                                                    key={user._id}
-                                                    value={user._id}
-                                                >
-                                                    {user.name} ({user.email})
-                                                </option>
-                                            ))}
-                                    </select>
-
+                                <div className="flex gap-3 mt-4">
                                     <button
-                                        onClick={() => handleAssign(task._id)}
-                                        className="bg-purple-600 text-white px-4 py-2 rounded"
+                                        onClick={() => setViewTask(task)}
+                                        className="bg-blue-500 text-white px-3 py-1 rounded"
                                     >
-                                        Assign Task
+                                        View
                                     </button>
 
+                                    {canEdit && (
+                                        <>
+                                            <button
+                                                onClick={() => handleEdit(task)}
+                                                className="bg-yellow-500 text-white px-3 py-1 rounded"
+                                            >
+                                                Edit
+                                            </button>
+
+                                            <button
+                                                onClick={() => handleDelete(task._id)}
+                                                className="bg-red-500 text-white px-3 py-1 rounded"
+                                            >
+                                                Delete
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
-                            )}
-
-                        </div>
-
-                    ))
-
+                            </div>
+                        );
+                    })
                 )}
 
             </div>
-
         </div>
     );
 }

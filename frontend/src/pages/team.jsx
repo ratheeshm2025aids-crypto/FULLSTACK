@@ -8,6 +8,7 @@ function Team() {
     const [teams, setTeams] = useState([]);
     const [teamName, setTeamName] = useState("");
     const [description, setDescription] = useState("");
+    const [selectedLeaders, setSelectedLeaders] = useState({});
 
     // FETCH TEAMS
     const fetchTeams = async () => {
@@ -61,7 +62,32 @@ function Team() {
             alert(error.response?.data?.message || "Unable to delete team");
         }
     };
+   const changeLeader = async (teamId) => {
+    const userId = selectedLeaders[teamId];
 
+    if (!userId) {
+        alert("Please select a new team leader");
+        return;
+    }
+
+    try {
+        await API.patch(`/teams/changeLeader/${teamId}`, {
+            userId
+        });
+
+        alert("Team leader changed successfully!");
+
+        setSelectedLeaders(prev => ({
+            ...prev,
+            [teamId]: ""
+        }));
+
+        fetchTeams();
+
+    } catch (error) {
+        alert(error.response?.data?.message || "Unable to change team leader");
+    }
+};
     return (
         <div className="p-8">
 
@@ -145,6 +171,44 @@ function Team() {
                                 <strong>Team Leader:</strong>{" "}
                                 {team.leader?.name}
                             </p>
+                            <div className="mt-4">
+
+    <label className="block font-medium mb-2">
+        Change Team Leader
+    </label>
+
+    <select
+        value={selectedLeaders[team._id] || ""}
+        onChange={(e) =>
+            setSelectedLeaders(prev => ({
+                ...prev,
+                [team._id]: e.target.value
+            }))
+        }
+        className="border p-2 rounded w-full"
+    >
+        <option value="">Select New Team Leader</option>
+
+        {team.members?.map(member => (
+            <option
+                key={member._id}
+                value={member._id}
+                disabled={member._id === team.leader?._id}
+            >
+                {member.name}
+            </option>
+        ))}
+
+    </select>
+
+    <button
+        onClick={() => changeLeader(team._id)}
+        className="bg-blue-600 text-white px-4 py-2 rounded mt-3"
+    >
+        Update Team Leader
+    </button>
+
+</div>
 
                             <p className="mt-1">
                                 <strong>Members:</strong>{" "}

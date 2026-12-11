@@ -10,7 +10,7 @@ import Settings from "./pages/settings";
 import Register from "./pages/register";
 import AdminLayout from "./pages/admin/adminlayout";
 import AdminDashbord from "./pages/admin/admindashboard";
-import UserDetail from "./pages/admin/userdetails";
+
 import UserDetails from "./pages/admin/userdetails";
 import TeamDetails from "./pages/teamdetails";
 
@@ -20,7 +20,7 @@ function App() {
     <Routes>
       <Route path="/" element={<Login/>}/>
       <Route path="/projects" element={<Projects/>}/>
-      <Route path="/tasks" element={<Task/>}/>
+      <Route path="/task" element={<Task/>}/>
       <Route path="/team" element={<Team/>}/>
       <Route path="/clients" element={<Clients/>}/>
       <Route path="/dashboard" element={<Dashboard/>}/>

@@ -6,61 +6,91 @@ const User = require("../models/user");
 // 1. CREATE TASK
 
 const createTask = async (req, res) => {
-
     try {
-
-        const { title, description, priority, dueDate ,  projectId} = req.body;
-        if (projectId) {
-    const Project = require("../models/project");
-    const Team = require("../models/team");
-
-    const project = await Project.findById(projectId);
-
-    if (!project) {
-        return res.status(404).json({
-            success: false,
-            message: "Project not found"
-        });
-    }
-
-    const team = await Team.findById(project.teamId);
-
-    if (
-        req.user.role !== "admin" &&
-        (!team || team.leader.toString() !== req.user.id)
-    ) {
-        return res.status(403).json({
-            success: false,
-            message: "Only the team leader or admin can create project tasks"
-        });
-    }
-}
-        const task = await Task.create({
-
+        const {
             title,
             description,
             priority,
             dueDate,
-            projectId: projectId || null,
-            // Get user ID from authenticated user
-            userId: req.user.id
+            projectId,
+            userId
+        } = req.body;
 
+        if (!title || !description || !projectId || !userId) {
+            return res.status(400).json({
+                success: false,
+                message: "Title, description, project and assigned user are required"
+            });
+        }
+
+        const Project = require("../models/project");
+        const Team = require("../models/team");
+
+        // Find project
+        const project = await Project.findById(projectId);
+
+        if (!project) {
+            return res.status(404).json({
+                success: false,
+                message: "Project not found"
+            });
+        }
+
+        // Find the team associated with the project
+        const team = await Team.findById(project.teamId);
+
+        if (!team) {
+            return res.status(404).json({
+                success: false,
+                message: "Team not found"
+            });
+        }
+
+        // Only Admin or the project's Team Leader can assign tasks
+        if (
+            req.user.role !== "admin" &&
+            team.leader.toString() !== req.user.id
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Only Admin or the respective Team Leader can assign tasks"
+            });
+        }
+
+        // Check whether the selected user belongs to this team
+        const isMember = team.members.some(
+            member => member.toString() === userId
+        );
+
+        if (!isMember) {
+            return res.status(400).json({
+                success: false,
+                message: "Selected user does not belong to this team"
+            });
+        }
+
+        const task = await Task.create({
+            title,
+            description,
+            priority,
+            dueDate,
+            projectId,
+            userId
         });
 
         res.status(201).json({
-            message: "Task created successfully",
+            success: true,
+            message: "Task assigned successfully",
             data: task
         });
 
     } catch (error) {
-
         res.status(500).json({
+            success: false,
             message: error.message
         });
-
     }
 };
-
 
 // 2. GET MY TASKS
 

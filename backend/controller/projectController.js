@@ -42,16 +42,15 @@ const createProject = async (req, res) => {
                 message: "Team not found"
             });
         }
-
-        if (
-            req.user.role !== "admin" &&
-            team.leader.toString() !== req.user.id
-        ) {
-            return res.status(403).json({
-                success: false,
-                message: "Only the team leader can create a project for this team"
-            });
-        }
+if (
+    req.user.role !== "admin" &&
+    team.leader.toString() !== req.user.id
+) {
+    return res.status(403).json({
+        success: false,
+        message: "You can create projects only for your own team"
+    });
+}
 
         const project = await Project.create({
             projectName,
@@ -78,17 +77,25 @@ const createProject = async (req, res) => {
 
 
 // GET PROJECTS
+// GET ALL PROJECTS
 const getProjects = async (req, res) => {
     try {
         let filter = {};
 
+        // Admin can view all projects
         if (req.user.role !== "admin") {
+
+            // Find teams where the user is a member or leader
             const teams = await Team.find({
-                members: req.user.id
+                $or: [
+                    { members: req.user.id },
+                    { leader: req.user.id }
+                ]
             }).select("_id");
 
             const teamIds = teams.map(team => team._id);
 
+            // Get projects belonging to those teams
             filter = {
                 teamId: { $in: teamIds }
             };
@@ -106,6 +113,7 @@ const getProjects = async (req, res) => {
 
         res.status(200).json({
             success: true,
+            count: projects.length,
             data: projects
         });
 
@@ -118,6 +126,7 @@ const getProjects = async (req, res) => {
 };
 
 
+// GET SINGLE PROJECT
 // GET SINGLE PROJECT
 const getProjectById = async (req, res) => {
     try {
@@ -138,12 +147,19 @@ const getProjectById = async (req, res) => {
             });
         }
 
+        // Admin can view every project
         if (req.user.role !== "admin") {
-            const isMember = project.teamId.members.some(
+
+            const team = project.teamId;
+
+            const isMember = team.members.some(
                 member => member._id.toString() === req.user.id
             );
 
-            if (!isMember) {
+            const isLeader =
+                team.leader._id.toString() === req.user.id;
+
+            if (!isMember && !isLeader) {
                 return res.status(403).json({
                     success: false,
                     message: "You are not part of this project"
