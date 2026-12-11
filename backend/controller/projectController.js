@@ -1,7 +1,7 @@
 const Project = require("../models/project");
 const Team = require("../models/team");
 const Task = require("../models/task");
-
+const Client = require("../models/client");
 
 // CREATE PROJECT
 const createProject = async (req, res) => {
@@ -11,7 +11,8 @@ const createProject = async (req, res) => {
             description,
             startDate,
             deadline,
-            teamId
+            teamId,
+            clientId
         } = req.body;
 
         if (
@@ -42,15 +43,37 @@ const createProject = async (req, res) => {
                 message: "Team not found"
             });
         }
-if (
-    req.user.role !== "admin" &&
-    team.leader.toString() !== req.user.id
-) {
-    return res.status(403).json({
-        success: false,
-        message: "You can create projects only for your own team"
-    });
-}
+
+        // Only Admin or the team's leader can create projects
+        if (
+            req.user.role !== "admin" &&
+            team.leader.toString() !== req.user.id
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "You can create projects only for your own team"
+            });
+        }
+
+        // Only Admin can assign a client
+        if (clientId && req.user.role !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Only Admin can assign clients to projects"
+            });
+        }
+
+        // Validate client
+        if (clientId) {
+            const client = await Client.findById(clientId);
+
+            if (!client) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Client not found"
+                });
+            }
+        }
 
         const project = await Project.create({
             projectName,
@@ -58,6 +81,7 @@ if (
             startDate,
             deadline,
             teamId,
+            clientId: clientId || null,
             createdBy: req.user.id
         });
 
@@ -77,15 +101,12 @@ if (
 
 
 // GET PROJECTS
-// GET ALL PROJECTS
 const getProjects = async (req, res) => {
     try {
         let filter = {};
 
         // Admin can view all projects
         if (req.user.role !== "admin") {
-
-            // Find teams where the user is a member or leader
             const teams = await Team.find({
                 $or: [
                     { members: req.user.id },
@@ -95,7 +116,6 @@ const getProjects = async (req, res) => {
 
             const teamIds = teams.map(team => team._id);
 
-            // Get projects belonging to those teams
             filter = {
                 teamId: { $in: teamIds }
             };
@@ -109,6 +129,7 @@ const getProjects = async (req, res) => {
                     { path: "members", select: "name email" }
                 ]
             })
+            .populate("clientId")
             .populate("createdBy", "name email");
 
         res.status(200).json({
@@ -127,7 +148,6 @@ const getProjects = async (req, res) => {
 
 
 // GET SINGLE PROJECT
-// GET SINGLE PROJECT
 const getProjectById = async (req, res) => {
     try {
         const project = await Project.findById(req.params.id)
@@ -138,6 +158,7 @@ const getProjectById = async (req, res) => {
                     { path: "members", select: "name email" }
                 ]
             })
+            .populate("clientId")
             .populate("createdBy", "name email");
 
         if (!project) {
@@ -149,7 +170,6 @@ const getProjectById = async (req, res) => {
 
         // Admin can view every project
         if (req.user.role !== "admin") {
-
             const team = project.teamId;
 
             const isMember = team.members.some(
@@ -193,6 +213,7 @@ const updateProject = async (req, res) => {
             });
         }
 
+        // Check permissions
         if (req.user.role !== "admin") {
             const team = await Team.findById(project.teamId);
 
@@ -203,6 +224,29 @@ const updateProject = async (req, res) => {
                 return res.status(403).json({
                     success: false,
                     message: "Only the team leader or admin can update this project"
+                });
+            }
+        }
+
+        // Only Admin can change the client
+        if (
+            req.body.clientId !== undefined &&
+            req.user.role !== "admin"
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Only Admin can change the project client"
+            });
+        }
+
+        // Validate client
+        if (req.body.clientId) {
+            const client = await Client.findById(req.body.clientId);
+
+            if (!client) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Client not found"
                 });
             }
         }
@@ -221,7 +265,15 @@ const updateProject = async (req, res) => {
             }
         });
 
-        if (project.deadline < project.startDate) {
+        // Admin can assign or remove a client
+        if (
+            req.user.role === "admin" &&
+            req.body.clientId !== undefined
+        ) {
+            project.clientId = req.body.clientId || null;
+        }
+
+        if (new Date(project.deadline) < new Date(project.startDate)) {
             return res.status(400).json({
                 success: false,
                 message: "Deadline cannot be before start date"
@@ -230,10 +282,21 @@ const updateProject = async (req, res) => {
 
         await project.save();
 
+        const updatedProject = await Project.findById(project._id)
+            .populate("clientId")
+            .populate({
+                path: "teamId",
+                populate: [
+                    { path: "leader", select: "name email" },
+                    { path: "members", select: "name email" }
+                ]
+            })
+            .populate("createdBy", "name email");
+
         res.status(200).json({
             success: true,
             message: "Project updated successfully",
-            data: project
+            data: updatedProject
         });
 
     } catch (error) {

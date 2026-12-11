@@ -39,7 +39,12 @@ const projectSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
-        }
+        },
+        clientId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Client",
+    default: null
+},
     },
     { timestamps: true }
 );
